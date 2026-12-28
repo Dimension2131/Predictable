@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8">
+    <title>Predictable</title>
+    <meta name="viewport"
+        content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
+    <meta name="color-scheme" content="light dark">
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div id="world"><canvas id="sky" width="200" height="128" aria-hidden="true"></canvas></div>
+    <main>
+        <header><span class="brand">Predictable</span><span class="tools"><button id="mode" type="button"
+                    class="quiet"></button><button id="motion" type="button" class="quiet"></button></span></header>
+        <p id="loading" role="status">Loading…</p>
+        <section id="home" hidden>
+            <h1>How well do your friends know you?</h1>
+            <div class="gap"><button type="button" class="dress">Customise slime</button></div>
+
+            <form id="form" class="sheet" novalidate>
+                <div class="seg" role="group" aria-label="What do you want to do?"><button type="button"
+                        data-m="join">Join a room</button><button type="button" data-m="create">Create a room</button>
+                </div>
+                <div id="roomField"><label for="room">Room code</label><input id="room" class="codein" maxlength="4"
+                        autocapitalize="characters" autocomplete="off" spellcheck="false" aria-describedby="e-room">
+                    <p class="err" id="e-room" role="alert"></p>
+                </div>
+                <div id="who" hidden>
+                    <p>Playing as <b id="whoName"></b></p><button type="button" id="switch" class="quiet">Use another
+                        name</button>
+                </div>
+                <div id="creds">
+                    <div><label for="user">Username</label><input id="user" maxlength="16" autocomplete="username"
+                            autocapitalize="none" spellcheck="false" aria-describedby="e-user">
+                        <p class="err" id="e-user" role="alert"></p>
+                    </div>
+                    <div><label for="pin">🔒 6-digit PIN</label><input id="pin" type="password" inputmode="numeric"
+                            maxlength="6" autocomplete="off" aria-describedby="hint e-pin">
+                        <p class="hint" id="hint">No sign-up. A new name keeps the first PIN you type. Don’t reuse a
+                            bank or phone PIN.</p>
+                        <p class="err" id="e-pin" role="alert"></p>
+                    </div>
+                </div>
+                <p class="err" id="error" role="alert"></p>
+                <button class="primary go" id="submit"></button>
+            </form>
+            <details>
+                <summary>How to play</summary>
+                <ol>
+                    <li>One player sits in the hot seat and secretly answers a question.</li>
+                    <li>Everyone else guesses that answer.</li>
+                    <li>Right guesses score points.</li>
+                </ol>
+            </details>
+        </section>
+        <section id="lobby" hidden>
+            <div class="gap"><button type="button" class="dress">Customise slime</button></div>
+            <div class="sheet ticket">
+                <p>Room code</p>
+                <div class="code" id="code"></div>
+                <div class="two"><button id="copyCode">Copy code</button><button id="copyLink">Copy invite link</button>
+                </div>
+            </div>
+            <h2 id="count"></h2>
+            <ul id="players" aria-live="polite"></ul>
+            <fieldset id="settings" class="sheet">
+                <legend>Question packs</legend>
+                <p class="hint" id="hostNote"></p>
+                <div id="packs" class="chips"></div>
+                <label for="rounds">Rounds (1 to 30, empty for auto)</label><input id="rounds" type="number"
+                    inputmode="numeric" min="1" max="30" placeholder="Auto" aria-describedby="turns">
+                <p class="hint" id="turns"></p>
+            </fieldset>
+            <details id="mine" class="sheet">
+                <summary>Add your own questions</summary>
+                <label for="own">One per line</label>
+                <p class="hint" id="ownHelp">Question | option | option. Use 2 to 4 options. A question with no options
+                    uses players’ names (4+ players). Your own questions are asked first.</p>
+                <textarea id="own" rows="6" maxlength="20000" aria-describedby="ownHelp"
+                    placeholder="Best hostel food? | Kottu | Fried rice | Hoppers&#10;Who snores loudest?"></textarea>
+                <label class="check"><input type="checkbox" id="keep"> Keep these on this phone</label>
+                <p class="hint" id="ownCount" aria-live="polite"></p><button type="button" id="useOwn"
+                    class="primary">Use these</button>
+            </details>
+            <button id="leave" class="quiet">Leave room</button>
+            <div class="bar">
+                <p id="why" aria-live="polite"></p><button id="start" class="primary" disabled>Start game</button>
+            </div>
+        </section>
+        <section id="game" hidden></section>
+        <section id="chat" hidden aria-label="Chat">
+            <h2>Chat</h2>
+            <p class="hint" id="closed" hidden>Chat returns at the reveal.</p>
+            <div id="open">
+                <p class="hint" id="empty">No messages yet. Say hello.</p>
+                <div id="log" role="log" aria-live="polite" tabindex="0"></div>
+                <button type="button" id="unread" hidden></button>
+                <form id="say"><input id="msg" maxlength="200" autocomplete="off" aria-label="Message"><button id="send"
+                        disabled>Send</button></form>
+                <p class="hint" id="left">0/200</p>
+            </div>
+        </section>
+        <div id="wardrobe" class="sheet" hidden role="dialog" aria-label="Customise your slime">
+            <div id="preview"></div>
+            <div id="picks"></div>
+            <div class="two"><button type="button" id="rand">Surprise me</button><button type="button" id="done"
+                    class="primary">Done</button></div>
+        </div>
+        <p id="announce" class="sr" aria-live="polite"></p>
+        <div id="toast" role="status"></div>
+    </main>
+    <script type="module" src="js/app.js"></script>
+</body>
+
+</html>

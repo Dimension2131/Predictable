@@ -91,12 +91,66 @@ function draw(t){
   const age=calm||t<jumped?9:(t-jumped)/600,up=age<1?Math.abs(Math.sin(age*Math.PI*2))*(1-age)*10:!calm&&mood==='win'?bob*2:0;
   const cx=(W>>1)-(scene==2?7:0)+Math.round(pos);
   g.fillStyle='#0005';g.fillRect(cx-14+(up>>2),HZ+6,30-(up>>1),3);
+  const fire=FIRES[hero[5]|0],power=fire&&burst==='aura'&&!calm&&t>=jumped&&age<3;
+  if(power)flame(cx,age,s,fire);
+  if(burst==='aura'&&age<1.4)pattern(cx,age,hero[6]|0);
   drawSlime(bx,hero,mood,s);g.drawImage(buddy,cx-22,Math.round(HZ-34-up));
-  if(age<1.6)for(let i=0;i<6;i++){
+  if(burst!=='aura'&&age<1.6)for(let i=0;i<6;i++){
     const x=cx+Math.cos(i*1.05)*(14+age*12),y=HZ-18+Math.sin(i*1.05)*(10+age*8)-age*10;
-    if(burst==='love'){px(g,x-2,y,'#ff6f91',2,2);px(g,x+1,y,'#ff6f91',2,2);px(g,x-1,y+2,'#ff6f91',3,1);px(g,x,y+3,'#ff6f91')}
-    else{px(g,x,y-2,'#ffd45c',1,5);px(g,x-2,y,'#ffd45c',5,1)}
+    px(g,x,y-2,'#ffd45c',1,5);px(g,x-2,y,'#ffd45c',5,1);
   }
+}
+function flame(cx,age,s,fire){
+  if((hero[5]|0)===5){const h=(s*240)%360;fire.splice(0,3,hsl(h),hsl(h+60),hsl(h+120))}
+  const rise=Math.min(1,(3-age)*1.5);
+  for(let x=-24;x<=24;x++){
+    const tongue=Math.abs(((x*.19+s*2.3)%2+2)%2-1),h=Math.round(((48-x*x/14)*(.62+.38*tongue)+Math.sin(s*17+x)*3)*rise);
+    if(h<4)continue;
+    px(g,cx+x,HZ+6-h,'#120a1c',1,2);px(g,cx+x,HZ+8-h,fire[0]+'d0',1,h-1);
+    if(Math.abs(x)<17)px(g,cx+x,HZ+7-h*.7,fire[1],1,h*.7);
+    if(Math.abs(x)<9)px(g,cx+x,HZ+7-h*.42,fire[2],1,h*.42);
+  }
+  for(let i=0;i<8;i++)px(g,cx-25+i*7,HZ-((s*70+i*19)%58),fire[1],1,4);
+}
+// Flame colours [outer, inner, embers], in the order of the Fire list in slime.js. Missing = no fire.
+const FIRES=[['#ffb020','#ffe45c','#fff7c2'],['#2f7dff','#7fe0ff','#e2fbff'],['#2fae4e','#a8ff6a','#f0ffd0'],['#e8408a','#ff9ecb','#ffe6f2'],['#3a1a6e','#8a4fe0','#d9c2ff'],['#e0483f','#ffd45c','#6cf0ff']];
+const hsl=h=>'#'+[0,8,4].map(n=>{const k=(n+h/30)%12;return Math.round(255*(.6-.34*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')}).join('');
+// Aura patterns in the style of battle manga, in the order of the "Tap pattern" list. The last one draws nothing.
+const INK='#120a1c',rand=n=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v)};
+function line(x0,y0,x1,y1,col,w=1){const n=Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1));
+  for(let i=0;i<=n;i++)px(g,x0+(x1-x0)*i/n-w/2,y0+(y1-y0)*i/n-w/2,col,w,w)}
+// A forked bolt: coloured glow, black core, redrawn in a new shape every few frames.
+function bolt(x,y,a,len,seed,col){const p=[[x,y]];for(let k=1;k<=4;k++){const r=len*k/4,o=(rand(seed+k)-.5)*14;p.push([x+Math.cos(a)*r-Math.sin(a)*o,y+Math.sin(a)*r+Math.cos(a)*o])}
+  for(const [c,w] of [[col,4],[INK,2]])for(let k=1;k<p.length;k++)line(...p[k-1],...p[k],c,w);
+  line(...p[2],p[2][0]+(rand(seed+9)-.5)*22,p[2][1]-rand(seed+8)*14,col,1)}
+function pattern(cx,age,type){
+  const f=FIRES[hero[5]|0]||FIRES[0],y=HZ-12,T=6.283,flick=Math.floor(age*14);
+  g.globalAlpha=Math.max(0,Math.min(1,(1.4-age)*2.5));
+  if(type===0){ // overlord lightning
+    for(let i=0;i<7;i++){const a=Math.PI*(.85+i*.217)+(rand(flick+i)-.5)*.3;bolt(cx+Math.cos(a)*12,y+Math.sin(a)*12,a,22+rand(flick*7+i)*30,flick*13+i*31,f[0])}}
+  else if(type===1){ // shadow rise
+    for(let i=0;i<11;i++){const x=cx-40+i*8,h=(20+rand(i)*34)*Math.min(1,age*2.2);
+      for(let k=0;k<h;k++){const w=Math.max(1,5*(1-k/h)),o=Math.sin(k*.22+age*9+i)*3;px(g,x+o-w/2,HZ+7-k,k>h*.65?f[0]:INK,w,1)}}
+    for(let i=0;i<10;i++)px(g,cx-36+rand(i+3)*72,HZ-((age*45+i*9)%60),f[1],2,2)}
+  else if(type===2){ // power surge: spikes and flying rubble
+    for(let i=0;i<14;i++){const x=cx-26+i*4,h=16+rand(flick+i)*34;line(x,HZ+4,x+(x-cx)*.5,HZ+4-h,i%2?f[1]:f[0],2)}
+    for(let i=0;i<12;i++){const x=cx+(rand(i)-.5)*84,up=age*(20+rand(i+5)*40);px(g,x-1,HZ+5-up-1,INK,5,5);px(g,x,HZ+5-up,'#8a5a3a',3,3)}}
+  else if(type===3){ // dark spark: black shards with a bright edge
+    const r=10+age*40;for(let i=0;i<9;i++){const a=i*T/9+rand(flick+i),d=r*(.6+rand(flick*3+i)*.7),x=cx+Math.cos(a)*d,v=y+Math.sin(a)*d*.8;
+      line(x,v,x+Math.cos(a+.6)*11,v+Math.sin(a+.6)*11,f[0],5);line(x,v,x+Math.cos(a+.6)*11,v+Math.sin(a+.6)*11,INK,2)}
+    if(age<.2)for(let i=0;i<8;i++)line(cx,y,cx+Math.cos(i*T/8)*55,y+Math.sin(i*T/8)*40,'#ffffff',2)}
+  else if(type===4){ // flowing water: two ribbons circling
+    for(let w=0;w<2;w++)for(let i=0;i<34;i++){const a=age*7+w*3.14-i*.11,r=24+age*12,s=Math.max(1,5-i/8),x=cx+Math.cos(a)*r,v=y+Math.sin(a)*r*.45-i*.6;
+      px(g,x,v,i%9<2?'#ffffff':f[w],s,s)}}
+  else if(type===5){ // crescent slashes
+    for(let k=0;k<3;k++){const t=age-k*.22;if(t<0||t>.5)continue;const tilt=[-.7,.6,3.5][k],r=26+t*50;
+      for(let i=-16;i<=16;i++){const a=tilt+i*.07,w=Math.max(1,6-Math.abs(i)/3),x=cx+Math.cos(a)*r,v=y+Math.sin(a)*r*.75;px(g,x-1,v-1,INK,w+2,w+2);px(g,x,v,Math.abs(i)<8?f[2]:f[0],w,w)}}}
+  else if(type===6){ // crushing pressure: cracked ground and speed lines
+    for(let i=0;i<8;i++){const d=(i-3.5)*13*Math.min(1,age*3);line(cx,HZ+7,cx+d*.5,HZ+10+rand(i)*7,INK,2);line(cx+d*.5,HZ+10+rand(i)*7,cx+d,HZ+9+rand(i+4)*10,INK)}
+    for(let i=0;i<22;i++){const x=cx-52+rand(i)*104,v=((age*130+rand(i+7)*80)%80);line(x,HZ-70+v,x,HZ-60+v,i%3?f[1]:INK)}}
+  else if(type===7){ // blade petals
+    for(let i=0;i<22;i++){const a=i*.8+age*5,r=10+rand(i)*42*Math.min(1,age*2),x=cx+Math.cos(a)*r,v=y+Math.sin(a)*r*.55-age*14;px(g,x,v,f[i%2],4,2);px(g,x+1,v+2,f[2],2,1)}}
+  g.globalAlpha=1;
 }
 export function react(choice,kind='spark'){
   if(still)return;
@@ -112,8 +166,40 @@ export function setPaused(v){paused=v;if(v&&g)draw(600)}
 export function start(canvas){
   // The canvas fills its box: the pixel width follows the box's shape.
   const fit=()=>{const b=canvas.getBoundingClientRect();if(!b.height)return;const w=Math.min(300,Math.max(110,Math.round(128*b.width/b.height)));
-    if(w!==W||!g){W=w;canvas.width=W;canvas.height=128;g=canvas.getContext('2d');g.imageSmoothingEnabled=false;build();if(still||paused)draw(600)}};
+    if(w!==W||!g){W=w;canvas.width=W;canvas.height=128;g=canvas.getContext('2d');g.imageSmoothingEnabled=false;build();draw(still||paused?600:now)}}; // redraw at once: resizing wipes the canvas
   new ResizeObserver(fit).observe(canvas);fit();
-  canvas.onclick=()=>react(undefined,'love');
+  canvas.onclick=()=>react(undefined,'aura');
   requestAnimationFrame(loop);
+}
+
+// A throne for a winner, with their own fire and tap pattern playing on repeat.
+export function throne(look){
+  const cv=document.createElement('canvas');cv.width=120;cv.height=130;cv.className='throne';cv.setAttribute('aria-hidden','true');
+  cv.dataset.look=look.join(',');
+  const c=cv.getContext('2d'),box=(x,y,w,h,col)=>{px(c,x-1,y-1,'#24162e',w+2,h+2);px(c,x,y,col,w,h)};
+  const draw=()=>{
+    const calm=still||paused||document.body.classList.contains('calm'),t=calm?600:performance.now(),s=t/1000;
+    const keep=[g,hero];g=c;hero=cv.dataset.look.split(',').map(Number);
+    c.clearRect(0,0,120,130);
+    const gold=(x,y,w,h)=>{box(x,y,w,h,'#e0a83a');px(c,x,y,'#ffe58a',w,1);px(c,x,y,'#ffe58a',1,h);px(c,x+w-1,y,'#a86a1e',1,h);px(c,x,y+h-1,'#a86a1e',w,1)};
+    for(let y=0;y<6;y++)box(44+y*2,22-y,32-y*4,3,'#e0a83a'); // arched crest
+    box(57,11,6,8,'#e8668a');px(c,58,12,'#ffd0dc',2,3);
+    box(36,28,48,78,'#8f2430');px(c,40,32,'#b5343f',40,70);
+    for(let y=36;y<100;y+=9)for(let x=44+(y%2?0:5);x<78;x+=10){px(c,x,y,'#6e1a26',2,2);px(c,x-1,y-1,'#d4565c');px(c,x+2,y+2,'#8f2430',2,1)} // tufting
+    gold(34,24,52,7);for(const x of [40,58,76]){px(c,x,26,'#5fd0ff',3,3);px(c,x,26,'#e2fbff')}
+    for(const x of [29,83]){gold(x,30,8,78);for(let y=40;y<100;y+=12){px(c,x+2,y,'#a86a1e',4,2);px(c,x+2,y+2,'#ffe58a',4,1)}gold(x-1,23,10,7);gold(x+2,18,4,4)}
+    for(const x of [6,108]){box(x+1,62,4,48,'#4a2e20');gold(x-1,58,8,5);const f=Math.floor(s*9+x)%3;px(c,x,50-f,'#f58a3c',6,8+f);px(c,x+1,52-f,'#ffd45c',4,6);px(c,x+2,54,'#fff7c2',2,4)} // torches
+    const fire=FIRES[hero[5]|0];
+    if(fire)flame(60,0,s,[...fire]);
+    if(!calm&&s%2.2<1.4)pattern(60,s%2.2,hero[6]|0);
+    drawSlime(bx,hero,'win',s);c.drawImage(buddy,38,HZ-34-(calm?0:Math.floor(s*3)%2));
+    for(const x of [25,83]){box(x+1,92,10,18,'#7a4a28');for(let y=95;y<108;y+=4)px(c,x+2,y,'#9a6238',8,1);gold(x-1,86,14,7);px(c,x+4,88,'#e8668a',4,3);px(c,x+4,88,'#ffd0dc')}
+    gold(28,109,64,8);box(14,119,92,9,'#8a5430');for(let x=18;x<104;x+=12)px(c,x,120,'#5c3a22',1,7);px(c,14,119,'#b57a48',92,1);
+    px(c,50,109,'#e0a83a',20,19);px(c,52,109,'#a8323a',16,19);for(const v of [112,122])px(c,58,v,'#d4565c',4,3);
+    [g,hero]=keep;
+  };
+  draw();
+  const tick=()=>setTimeout(()=>{if(cv.isConnected){draw();tick()}},60);
+  tick();
+  return cv;
 }

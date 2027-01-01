@@ -17,6 +17,7 @@ const shuffle=a=>a.map(x=>[Math.random(),x]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])
 const el=(tag,text,cls)=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
 const btn=(text,fn,cls,off)=>{const b=el('button',text,cls);b.type='button';b.disabled=!!off;b.onclick=()=>Promise.resolve(fn()).catch(()=>toast('That didn’t save. Try again.'));return b};
 import {toast} from './toast.js';
+import * as fx from './fx.js';
 let sure='';
 const suspense=s=>s.phase==='reveal'&&net.now()<s.endsAt-ms('reveal')+Math.min(3000,ms('reveal')*.25);
 const nameOf=n=>ctx().room.players[n]?n:n+' (left)';
@@ -50,7 +51,7 @@ async function next(queue,i,used){
   while(i<queue.length&&!room.players[queue[i].p]?.online)i++;
   const q=i<queue.length&&question(used);
   if(!q)return net.set(root()+'/state',{...s,phase:'results',endsAt:0});
-  await net.set(root()+'/state',{turnId:rid(),try:'0',phase:'answer',hot:queue[i].p,...q,i,queue,used:[...used,q.qid],endsAt:net.now()+ms('answer')});
+  await net.set(root()+'/state',{turnId:rid(),try:'0',phase:'answer',hot:queue[i].p,...q,i,queue,used:[...used,q.qid],endsAt:net.now()+ms('answer')+(i?0:3000)});
 }
 export const autoRounds=n=>n<=2?5:n<=6?2:1;
 export async function start(){
@@ -68,11 +69,11 @@ async function score(){
   if(pick===undefined||!room.players[s.hot]?.online)up['results/'+s.turnId]={hot:s.hot,skipped:true};
   else{
     const guesses={};let right=0,wrong=0;
-    const add=(n,pts,used)=>{const o=room.scores?.[n]||{};up['scores/'+n]={points:Math.max(0,(o.points||0)+pts),ddUsed:!!(o.ddUsed||used)}};
+    const add=(n,pts,used)=>{const o=room.scores?.[n]||{};up['scores/'+n]={points:Math.max(0,(o.points||0)+pts),ddUsed:Number(o.ddUsed||0)+(used?1:0)}};
     for(const n of Object.keys(room.players)){
       if(n===s.hot)continue;
       const g=all[n];if(!g){guesses[n]={c:-1,pts:0};continue}
-      const ok=g.c===pick,dd=g.dd&&!room.scores?.[n]?.ddUsed,pts=dd?(ok?4:-2):(ok?2:0);
+      const ok=g.c===pick,dd=g.dd&&Number(room.scores?.[n]?.ddUsed||0)<(room.meta.settings?.doubles??1),pts=dd?(ok?4:-2):(ok?2:0);
       ok?right++:wrong++;guesses[n]={c:g.c,pts};add(n,pts,dd);
     }
     const split=right>0&&wrong>0;if(split)add(s.hot,2);
@@ -147,14 +148,15 @@ export function render(){
   document.body.dataset.view=s.phase;
   if(auto)scene.setScene(s.phase==='results'?0:Math.floor(3*s.i/s.queue.length));
   if(sig===drawn)return;drawn=sig;
-  const star=s.phase==='results'?me:s.hot; // during a turn: the hot seat. Results: you, since winners have their thrones.
+  const star=me; // the scene always shows your own slime
+  fx.screen(s.phase==='results'?'results':'turns');
   scene.setHero(lookOf(star),s.phase==='answer'||hold?'idle':res?.skipped?'lose':'win');
   const out=[],add=(...e)=>out.push(...e.filter(Boolean));
   const pts=n=>(hold&&res?.before?res.before[n]:room.scores?.[n]?.points)||0;
   const ranking=Object.keys(room.players).sort((a,b)=>pts(b)-pts(a));
   const place=n=>ranking.findIndex(m=>pts(m)===pts(n))+1;
   const locks=room.locks?.[s.turnId]?.[s.try]||{};
-  const open=s.phase==='answer',locked=mine.locked||!!locks[me],used=room.scores?.[me]?.ddUsed;
+  const open=s.phase==='answer',locked=mine.locked||!!locks[me],limit=room.meta.settings?.doubles??1,left=limit-Number(room.scores?.[me]?.ddUsed||0),used=left<=0;
   if(s.phase==='results'){
     const top=ranking.filter(n=>place(n)===1);
     add(el('h2',top.length>1?`Tie: ${top.join(' and ')}`:`${top[0]} wins!`,'title'));
@@ -162,14 +164,19 @@ export function render(){
     add(box('court',...top.slice(0,4).map(n=>{const seat=box('seat',throne(lookOf(n)),el('b',n),el('span',points(n)));seat.dataset.k=n;return seat})));
     const next=ranking.filter(n=>place(n)===2||place(n)===3).slice(0,4);
     if(next.length)add(box('runners',...next.map(n=>box('runner',player(n,'idle',points(n),48),el('span',String(place(n)),'rank')))));
-    for(const n of ranking.filter(n=>!top.slice(0,4).includes(n)&&!next.includes(n)))add(box('line',face(n,'idle',36),el('b',`${place(n)}. ${n}`),el('span',points(n))));
+    for(const n of ranking.filter(n=>!top.slice(0,4).includes(n)&&!next.includes(n)))add(box(lookOf(top[0])[6]===10&&place(n)>3?'line judged':'line',face(n,'idle',36),el('b',`${place(n)}. ${n}`),el('span',points(n))));
     celebrate(s.turnId);
     const all=Object.values(room.results||{});
     add(el('h2','Friendship map'));
+    const read=(a,b)=>all.filter(r=>!r.skipped&&r.hot===b&&r.guesses?.[a]?.c===r.pick).length;
+    const ring=ranking.slice(0,10),at=i=>{const a=i/ring.length*6.283-1.571;return[50+36*Math.cos(a),50+36*Math.sin(a)]},links=[];
+    ring.forEach((a,i)=>ring.forEach((b,j)=>{if(j<=i)return;const n=read(a,b)+read(b,a);if(!n)return;
+      const [x,y]=at(i),[u,v]=at(j),l=el('i','','link');l.style.cssText=`left:${x}%;top:${y}%;width:${Math.hypot(u-x,v-y)}%;height:${Math.min(3+n*3,15)}px;rotate:${Math.atan2(v-y,u-x)}rad`;links.push(l)}));
+    add(box('fmap',...links,...ring.map((n,i)=>{const d=box('node',face(n,'idle',48),el('b',n));d.dataset.k=n;d.style.cssText=`left:${at(i)[0]}%;top:${at(i)[1]}%`;return d})));
+    add(el('p','Thicker line: those two read each other better.','center'));
     for(const n of ranking){
-      const c={};for(const r of all)if(!r.skipped&&r.guesses?.[n]?.c===r.pick)c[r.hot]=(c[r.hot]||0)+1;
-      const best=Math.max(0,...Object.values(c));
-      add(box('line',face(n,best?'win':'idle',36),el('span',best?`${n} knew ${Object.keys(c).filter(h=>c[h]===best).join(' and ')} best: ${best} correct`:`${n} has no correct guesses yet`)));
+      const best=Math.max(0,...ranking.filter(h=>h!==n).map(h=>read(n,h)));
+      if(best)add(el('p',`${n} reads ${ranking.filter(h=>h!==n&&read(n,h)===best).join(' and ')} best (${best})`,'center'));
     }
     add(host?btn('Play again',()=>net.update(root()+'/meta',{status:'lobby'}),'primary'):el('p','Waiting for the host to play again.','center'));
   }else{
@@ -200,7 +207,7 @@ export function render(){
     }
     if(open){
       add(box('crowd',...Object.keys(room.players).map(n=>player(n,locks[n]?'locked':'wait',locks[n]?'Locked':'Thinking',44))));
-      const extra=!hot?btn(used?'Double down used':mine.dd?'Doubled: +4 or -2':'Double down x2',()=>mine.c===undefined?toast('Pick a card first.'):choose(mine.c,!mine.dd,false),mine.dd?'doubled':'',locked||used)
+      const extra=!hot?limit&&btn(used?'No double downs left':mine.dd?'Doubled: +4 or -2':`Double down (${left} left)`,()=>mine.c===undefined?toast('Pick a card first.'):choose(mine.c,!mine.dd,false),mine.dd?'doubled':'',locked||used)
         :s.try==='0'?btn(sure===k?'Tap again to skip':'Skip question',()=>{if(sure===k)return net.set(`${root()}/skip/${s.turnId}`,true);sure=k;render()},'',locked):null;
       add(box('actions',extra,btn(locked?'Locked in':'Lock in',()=>choose(mine.c,!!mine.dd,true),'primary',locked||mine.c===undefined)));
     }else if(reveal){
@@ -210,6 +217,8 @@ export function render(){
   }
   const sc=$('game').querySelector('.scores');if(s.phase!=='results'){const d=el('details','','scores');d.open=sc?.open;d.append(el('summary','Scores'),box('board',...ranking.map(n=>box('line',face(n,'idle',32),el('b',n),el('span',String(pts(n)))))));out.splice(1,0,d)}
   patch($('game'),out);
+  if(open){const wait=s.endsAt-ms('answer')-net.now();fx.turn({id:s.turnId,first:!s.i&&s.try==='0',wait,fresh:wait>-2000,name:hot?'Your turn':`${s.hot}’s turn`,face:face(s.hot,'idle',96)})}
+  if(s.phase==='reveal'&&!hold&&res&&!res.skipped)fx.points(s.turnId,[...Object.entries(res.guesses||{}).map(([n,v])=>[n,v.pts]),[s.hot,(room.scores?.[s.hot]?.points||0)-(res.before?.[s.hot]||0)]].filter(g=>g[1]>0).slice(0,6));
   const news=open?`${hot?'Your turn':'Predict '+s.hot}. ${s.text}`:$('game').querySelector('.sum')?.textContent||'';
   if(news&&$('announce').textContent!==news){$('announce').textContent=news;if(!open)scene.react()}
 }

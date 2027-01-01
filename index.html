@@ -1,7 +1,7 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8"><title>Predictable</title><link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <meta name="color-scheme" content="light dark">
-<link rel="stylesheet" href="styles.css?v=22"></head><body><div id="world"><header><span class="brand">Predictable</span><details class="tools"><summary aria-label="Settings" title="Settings"><svg viewBox="0 0 12 12" width="24" height="24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M5 0h2v3h-2z"/><path d="M5 9h2v3h-2z"/><path d="M0 5h3v2h-3z"/><path d="M9 5h3v2h-3z"/><path d="M2 2h2v2h-2z"/><path d="M8 2h2v2h-2z"/><path d="M2 8h2v2h-2z"/><path d="M8 8h2v2h-2z"/><path d="M3 3h6v2h-6z"/><path d="M3 7h6v2h-6z"/><path d="M3 5h2v2h-2z"/><path d="M7 5h2v2h-2z"/></svg></summary><div><button id="mode" type="button"></button><button id="motion" type="button"></button><button type="button" id="confetti"></button></div></details></header><canvas id="sky" width="200" height="128" aria-hidden="true"></canvas><button type="button" class="dress" aria-label="Customise slime" title="Customise slime"><svg viewBox="0 0 12 12" width="24" height="24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 2h4v4h-4z"/><path d="M2 6h8v2h-8z"/><path d="M0 8h12v2h-12z"/></svg></button></div><main>
+<link rel="stylesheet" href="styles.css?v=32"></head><body><div id="world"><header><span class="brand">Predictable</span><details class="tools"><summary aria-label="Settings" title="Settings"><svg viewBox="0 0 12 12" width="24" height="24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M5 0h2v3h-2z"/><path d="M5 9h2v3h-2z"/><path d="M0 5h3v2h-3z"/><path d="M9 5h3v2h-3z"/><path d="M2 2h2v2h-2z"/><path d="M8 2h2v2h-2z"/><path d="M2 8h2v2h-2z"/><path d="M8 8h2v2h-2z"/><path d="M3 3h6v2h-6z"/><path d="M3 7h6v2h-6z"/><path d="M3 5h2v2h-2z"/><path d="M7 5h2v2h-2z"/></svg></summary><div><button id="mode" type="button"></button><button id="motion" type="button"></button><button type="button" id="confetti"></button></div></details></header><canvas id="sky" width="200" height="128" aria-hidden="true"></canvas><button type="button" class="dress" aria-label="Customise slime" title="Customise slime"><svg viewBox="0 0 12 12" width="24" height="24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 2h4v4h-4z"/><path d="M2 6h8v2h-8z"/><path d="M0 8h12v2h-12z"/></svg></button></div><main>
 
 <div id="loading" role="status" aria-label="Loading"><i class="sk"></i><i class="sk tall"></i><i class="sk"></i></div>
 <div id="fail" hidden role="alert"><p class="sheet">Couldn’t connect. Check your internet, then try again.</p><button type="button" class="primary" onclick="location.reload()">Try again</button></div>
@@ -23,7 +23,16 @@ setTimeout(()=>{if(!document.getElementById('loading').hidden)loadFailed()},1200
 <p class="err" id="error" role="alert"></p>
 <button class="primary go" id="submit"></button>
 </form>
-<details><summary>How to play</summary><ol><li>One player sits in the hot seat and secretly answers a question.</li><li>Everyone else guesses that answer.</li><li>Right guesses score points.</li></ol></details>
+<details class="how"><summary>How to play</summary><div class="steps">
+<p><i class="ic i-lock"></i><b>Answer</b>One player secretly picks.</p><p><i class="ic i-check"></i><b>Predict</b>Everyone else guesses it.</p><p><i class="ic i-star"></i><b>Score</b>Right guesses win points.</p></div>
+<details><summary>More rules</summary><ol>
+<li><b>Take turns.</b> Each turn is about one player. They secretly pick their honest answer.</li>
+<li><b>Predict.</b> Everyone else picks what they think that player chose, then taps “Lock in”.</li>
+<li><b>Score.</b> A right guess earns 2 points. If some guess right and some wrong, the answering player earns 2.</li>
+<li><b>Two players.</b> A wrong guess also earns the answering player 1 point.</li>
+<li><b>Double down.</b> 4 points if you’re right, lose 2 if you’re wrong. You get one per game unless the host changes it.</li>
+<li><b>Skip.</b> The answering player can swap the question once per turn.</li>
+<li><b>Win.</b> The most points takes the throne.</li></ol></details></details>
 </section>
 <section id="lobby" hidden>
 <div class="sheet ticket"><p>Room code</p><div class="code" id="code"></div>
@@ -31,8 +40,8 @@ setTimeout(()=>{if(!document.getElementById('loading').hidden)loadFailed()},1200
 <h2 id="count"></h2><ul id="players" aria-live="polite"></ul>
 <div class="bar"><p id="why" aria-live="polite"></p><button id="start" class="primary" disabled>Start game</button></div>
 <details id="opts"><summary>Game settings</summary>
-<fieldset id="settings" class="sheet"><legend>Question packs</legend><p class="hint" id="hostNote"></p><div id="packs" class="chips"></div>
-<label for="rounds">Rounds (1 to 30, empty for auto)</label><input id="rounds" type="number" inputmode="numeric" min="1" max="30" placeholder="Auto" aria-describedby="turns"><p class="hint" id="turns"></p><div id="times"></div></fieldset>
+<fieldset id="settings" class="sheet"><legend>Questions</legend><p class="hint" id="hostNote"></p><div id="packs" class="chips"></div>
+<h3>Timers</h3><div id="times"></div><h3>Rules</h3><p>Double downs per player, per game</p><div id="doubles" class="chips" role="group" aria-label="Double downs per game"></div><label for="rounds">Rounds (1 to 30, empty for auto)</label><input id="rounds" type="number" inputmode="numeric" min="1" max="30" placeholder="Auto" aria-describedby="turns"><p class="hint" id="turns"></p></fieldset>
 <details id="mine" class="sheet"><summary>Add your own questions</summary>
 <label for="own">One per line</label>
 <p class="hint" id="ownHelp">Question | option | option. Use 2 to 4 options. A question with no options uses players’ names (4+ players). Your own questions are asked first.</p>
@@ -41,6 +50,7 @@ setTimeout(()=>{if(!document.getElementById('loading').hidden)loadFailed()},1200
 <p class="hint" id="ownCount" aria-live="polite"></p><button type="button" id="useOwn" class="primary">Use these</button></details>
 </details>
 <button id="leave" class="quiet">Leave room</button>
+<button type="button" id="closeRoom" class="quiet" hidden>Close room</button>
 </section>
 <section id="game" hidden></section>
 <section id="chat" hidden aria-label="Chat"><h2><button type="button" id="chatBtn" aria-expanded="false" aria-controls="chatBody" aria-label="Chat" title="Chat"><svg viewBox="0 0 12 12" width="24" height="24" fill="currentColor" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 1h10v7h-10z"/><path d="M3 8h3v2h-3z"/><path d="M3 10h1v1h-1z"/></svg></button></h2><div id="chatBody"><p class="hint" id="closed" hidden>Chat returns at the reveal.</p>
@@ -52,4 +62,4 @@ setTimeout(()=>{if(!document.getElementById('loading').hidden)loadFailed()},1200
 <dialog id="menu" class="sheet" aria-labelledby="menuName"><h2 id="menuName"></h2><button type="button" id="mHost">Make host</button><button type="button" id="mMute"></button><button type="button" id="mKick"></button><button type="button" id="mClose" class="primary">Close</button></dialog>
 <p id="offline" class="sheet" role="alert" hidden>Connection lost. Reconnecting…</p>
 <p id="announce" class="sr" aria-live="polite"></p><div id="toast" role="status"></div>
-</main><script type="module" src="js/app.js?v=23"></script></body></html>
+</main><script type="module" src="js/app.js?v=32"></script></body></html>

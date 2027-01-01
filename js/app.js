@@ -1,10 +1,11 @@
 import * as net from './net.js';
 import * as custom from './custom.js';
-import {face,lookOf,setLooks,parse,LISTS,PARTS} from './slime.js';
+import {face,lookOf,setLooks,parse,LISTS,PARTS,itemIcon} from './slime.js';
 import * as scene from './scene.js';
 import * as chat from './chat.js';
 import * as game from './game.js';
 import {toast} from './toast.js';
+import {wipe} from './fx.js';
 const $=id=>document.getElementById(id);
 const PACKS={films:'Films and series',sport:'Sport',games:'Games and Pokémon',what:'Hypotheticals',habits:'Habits',friends:'Friend group',duo:'Just us two',spicy:'Spicy (18+)',custom:'Your questions'};
 const store={get:k=>{try{return localStorage.getItem('p.'+k)}catch{return null}},set:(k,v)=>{try{v?localStorage.setItem('p.'+k,v):localStorage.removeItem('p.'+k)}catch{}}};
@@ -18,20 +19,31 @@ let look=parse(store.get('look')||'0,0,0,0,0');
 function wear(){
   const v=look.join(',');store.set('look',v);scene.setHero(look);
   $('preview').replaceChildren(face('','idle',96,look));
-  LISTS.forEach((l,i)=>$('v'+i).textContent=`${PARTS[i]}: ${l[look[i]]}`);
+  paint();
 }
 function saveLook(){
   const v=look.join(',');
   if(me)net.set(`me/${me}/look`,v).catch(()=>{});
   if(room&&me)net.set(`rooms/${code}/players/${me}/look`,v).catch(()=>toast('Could not share your slime.'));
 }
-PARTS.forEach((part,i)=>{const d=document.createElement('div');d.className='pick';
-  for(const [t,step] of [['i-left',-1],[null,0],['i-right',1]]){
-    const e=document.createElement(t?'button':'span');if(t){e.type='button';e.className='ic '+t;e.setAttribute('aria-label',(step<0?'Previous ':'Next ')+part);
-      e.onclick=()=>{look[i]=(look[i]+step+LISTS[i].length)%LISTS[i].length;wear();if(i>4)scene.react(undefined,'aura');else scene.react()}}else{e.id='v'+i;e.setAttribute('aria-live','polite')}
-    d.append(e)}
-  $('picks').append(d)});
-let opener;const wardrobe=o=>{$('wardrobe').hidden=!o;if(o){wear();$('picks').querySelector('button').focus()}else{saveLook();opener?.focus()}};
+// Tabs of picture tiles. Fire and tap patterns are named buttons, previewed on your slime.
+const TABS={Body:[0,9,2,3],Gear:[1,8,4,7],Effects:[5,6]};let tab='Body';
+function paint(){for(const b of $('picks').querySelectorAll('[data-part]')){
+  const i=+b.dataset.part,v=+b.dataset.v;b.setAttribute('aria-pressed',look[i]===v);
+  if(i!==5&&i!==6){const name=document.createElement('span');name.textContent=LISTS[i][v];
+    b.replaceChildren(itemIcon(i,v,look)||Object.assign(document.createElement('i'),{textContent:'–'}),name)}}}
+function openTab(name){
+  tab=name;const bar=document.createElement('div');bar.className='tabs';
+  for(const t in TABS){const b=document.createElement('button');b.type='button';b.textContent=t;b.setAttribute('aria-pressed',t===name);b.onclick=()=>openTab(t);bar.append(b)}
+  const page=document.createElement('div');page.className='page';
+  for(const i of TABS[name]){const h=document.createElement('p'),row=document.createElement('div');h.textContent=PARTS[i];row.className='tiles';
+    LISTS[i].forEach((label,v)=>{const b=document.createElement('button');b.type='button';b.dataset.part=i;b.dataset.v=v;b.title=label;b.setAttribute('aria-label',label);
+      if(i===5||i===6)b.textContent=label;
+      b.onclick=()=>{look[i]=v;wear();scene.react(undefined,i===5||i===6?'aura':'spark')};row.append(b)});
+    page.append(h,row)}
+  $('picks').replaceChildren(bar,page);paint();
+}
+let opener;const wardrobe=o=>{$('wardrobe').hidden=!o;if(o){openTab(tab);wear();$('picks').querySelector('button').focus()}else{saveLook();opener?.focus()}};
 document.querySelectorAll('.dress').forEach(b=>b.onclick=()=>{opener=b;wardrobe(true)});
 $('done').onclick=()=>wardrobe(false);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('wardrobe').hidden)wardrobe(false)});
@@ -45,7 +57,7 @@ function fail(t=''){
   for(const f of ['user','pin','room']){$('e-'+f).textContent=f===id?t:'';$(f).setAttribute('aria-invalid',f===id)}
   const shown=id&&!$(id).closest('[hidden]');$('error').textContent=shown?'':t;if(shown)$(id).focus();
 }
-function show(view){if($(view).hidden)scrollTo(0,0);for(const v of ['home','lobby','game'])$(v).hidden=v!==view;$('loading').hidden=$('fail').hidden=true;
+function show(view){if($(view).hidden){scrollTo(0,0);if($('loading').hidden)wipe()}for(const v of ['home','lobby','game'])$(v).hidden=v!==view;$('loading').hidden=$('fail').hidden=true;
   if(view!=='game')document.body.dataset.view=view;}
 function remembered(){const on=!!me;$('who').hidden=!on;$('creds').hidden=on;$('whoName').textContent=me||''}
 
@@ -97,7 +109,8 @@ async function liveRoom(c){
 
 // Seconds left before a removed player may rejoin. The database rules enforce the same 20 s.
 const blocked=async c=>{const at=await net.get(`rooms/${c}/banned/${me}`).catch(()=>null);return at?Math.max(0,Math.ceil((at+20e3-net.now())/1000)):0};
-async function gone(c){home(await blocked(c)?'The host removed you from that room. You can rejoin in 20 seconds.':'That room has ended.')}
+let closing=false;
+async function gone(c){if(closing)return;home(await blocked(c)?'The host removed you from that room. You can rejoin in 20 seconds.':'That room has ended.')}
 async function join(c){
   if(!await liveRoom(c))throw Error('That room has closed or doesn’t exist.');
   const wait=await blocked(c);
@@ -181,6 +194,8 @@ function render(){
   for(const b of document.querySelectorAll('[data-time]')){
     const k=b.dataset.time;b.setAttribute('aria-pressed',+b.dataset.v===(set.time?.[k]??game.TIMES[k][1]));b.disabled=!host;
   }
+  for(const b of $('doubles').children){b.setAttribute('aria-pressed',+b.dataset.doubles===(set.doubles??1));b.disabled=!host}
+  $('closeRoom').hidden=!host;
   $('mine').hidden=!host;
   $('why').textContent=n<2?'Need 1 more player to start.':!usable?'Pick at least one question pack.':host?'Ready when you are.':'Lobby is ready. Waiting for the host.';
   $('start').disabled=!(host&&n>=2&&usable);
@@ -215,6 +230,25 @@ function home(msg){
   chat.render();store.set('room');history.replaceState(null,'',location.pathname);show('home');fail(msg);
 }
 
+// Deleting the room sends everyone home. The order matters to the database rules.
+async function closeRoom(){
+  const c=code;closing=true;
+  try{await net.set('roomIndex/'+c,null);await net.set('rooms/'+c,null)}
+  catch(e){console.error(e);closing=false;return toast('Could not close. Publish the new database rules.')}
+  net.set('secrets/'+c,null).catch(()=>{});
+  home('Room closed.');closing=false;
+}
+let sureClose;
+const calmClose=()=>{clearTimeout(sureClose);sureClose=0;$('closeRoom').textContent='Close room'};
+$('closeRoom').onclick=()=>{
+  if(!sureClose){$('closeRoom').textContent='Tap again to close it for everyone';sureClose=setTimeout(calmClose,4000);return}
+  calmClose();closeRoom();
+};
+for(const n of [0,1,2,3]){
+  const b=document.createElement('button');b.type='button';b.dataset.doubles=n;b.textContent=n||'Off';
+  b.onclick=()=>net.set(`rooms/${code}/meta/settings/doubles`,n).catch(()=>toast('Could not save. Try again.'));
+  $('doubles').append(b);
+}
 async function leave(){
   const path=`rooms/${code}`,next=ordered().find(([n,p])=>n!==me&&p.online),seat=room.players[me].seat;
   if(room.meta.host===me&&next)await net.set(path+'/meta/host',next[0]);

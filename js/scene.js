@@ -113,7 +113,8 @@ function flame(cx,age,s,fire){
   for(let i=0;i<8;i++)px(g,cx-25+i*7,HZ-((s*70+i*19)%58),fire[1],1,4);
 }
 // Flame colours [outer, inner, embers], in the order of the Fire list in slime.js. Missing = no fire.
-const FIRES=[['#ffb020','#ffe45c','#fff7c2'],['#2f7dff','#7fe0ff','#e2fbff'],['#2fae4e','#a8ff6a','#f0ffd0'],['#e8408a','#ff9ecb','#ffe6f2'],['#3a1a6e','#8a4fe0','#d9c2ff'],['#e0483f','#ffd45c','#6cf0ff']];
+const FIRES=[['#ffb020','#ffe45c','#fff7c2'],['#2f7dff','#7fe0ff','#e2fbff'],['#2fae4e','#a8ff6a','#f0ffd0'],['#e8408a','#ff9ecb','#ffe6f2'],['#3a1a6e','#8a4fe0','#d9c2ff'],['#e0483f','#ffd45c','#6cf0ff'],null,
+  ['#2a0a10','#c4161c','#ff9a3c'],['#7fbfe8','#d4f4ff','#ffffff'],['#ffe9a0','#fff8d6','#ffffff'],['#4a3ad8','#ffe94a','#ffffff']];
 const hsl=h=>'#'+[0,8,4].map(n=>{const k=(n+h/30)%12;return Math.round(255*(.6-.34*Math.max(-1,Math.min(k-3,9-k,1)))).toString(16).padStart(2,'0')}).join('');
 // Aura patterns in the style of battle manga, in the order of the "Tap pattern" list. The last one draws nothing.
 const INK='#120a1c',rand=n=>{const v=Math.sin(n*127.1)*43758.5453;return v-Math.floor(v)};
@@ -123,6 +124,12 @@ function line(x0,y0,x1,y1,col,w=1){const n=Math.ceil(Math.max(Math.abs(x1-x0),Ma
 function bolt(x,y,a,len,seed,col){const p=[[x,y]];for(let k=1;k<=4;k++){const r=len*k/4,o=(rand(seed+k)-.5)*14;p.push([x+Math.cos(a)*r-Math.sin(a)*o,y+Math.sin(a)*r+Math.cos(a)*o])}
   for(const [c,w] of [[col,4],[INK,2]])for(let k=1;k<p.length;k++)line(...p[k-1],...p[k],c,w);
   line(...p[2],p[2][0]+(rand(seed+9)-.5)*22,p[2][1]-rand(seed+8)*14,col,1)}
+// A detailed great sword, point down. k scales the blade.
+function sword(x,tip,k){const L=40*k,top=tip-L;
+  for(let j=0;j<L;j++){const w=j>L-7?Math.max(1,(L-j)*.9):6,y=top+j;px(g,x-w/2-1,y,INK,w+2,1);px(g,x-w/2,y,'#f4fbff',w/2,1);px(g,x,y,'#8fb4d8',w/2,1);if(w>3)px(g,x,y,'#5fd0ff')}
+  for(let i=-9;i<=9;i++){const y=top-3+i*i/22;px(g,x+i,y-1,INK,1,5);px(g,x+i,y,i<0?'#ffe58a':'#c8902a',1,3)}
+  px(g,x-3,top-12,INK,6,10);for(let j=0;j<8;j++)px(g,x-2,top-11+j,j%2?'#5a2a78':'#8a3fb0',4,1);
+  oval(g,x,top-14,3,3,INK);oval(g,x,top-14,2,2,'#ffd45c');px(g,x-1,top-3,'#5fd0ff',2,2)}
 function pattern(cx,age,type){
   const f=FIRES[hero[5]|0]||FIRES[0],y=HZ-12,T=6.283,flick=Math.floor(age*14);
   g.globalAlpha=Math.max(0,Math.min(1,(1.4-age)*2.5));
@@ -150,6 +157,22 @@ function pattern(cx,age,type){
     for(let i=0;i<22;i++){const x=cx-52+rand(i)*104,v=((age*130+rand(i+7)*80)%80);line(x,HZ-70+v,x,HZ-60+v,i%3?f[1]:INK)}}
   else if(type===7){ // blade petals
     for(let i=0;i<22;i++){const a=i*.8+age*5,r=10+rand(i)*42*Math.min(1,age*2),x=cx+Math.cos(a)*r,v=y+Math.sin(a)*r*.55-age*14;px(g,x,v,f[i%2],4,2);px(g,x+1,v+2,f[2],2,1)}}
+  else if(type===9){ // rune circle
+    const r=30*Math.min(1,age*3),ring=(rr,col,n,turn)=>{for(let i=0;i<n;i++){const a=i/n*T+turn;px(g,cx+Math.cos(a)*rr,HZ+6+Math.sin(a)*rr*.32,col,2,2)}};
+    ring(r*1.5,f[0],60,0);ring(r,f[1],40,0);ring(r*1.25,f[2],10,age*3);
+    for(let i=0;i<6;i++){const a=i/6*T-age*2;line(cx,HZ+6,cx+Math.cos(a)*r,HZ+6+Math.sin(a)*r*.32,f[0])}
+    for(let i=0;i<10;i++)line(cx-36+i*8,HZ+4-((age*60+i*11)%48),cx-36+i*8,HZ-((age*60+i*11)%48),f[1])}
+  else if(type===10){ // sword judgement: one great blade, two escorts, a shockwave
+    const t=Math.min(1,age/.3),e=Math.max(0,Math.min(1,(age-.35)/.25));
+    sword(cx,HZ-75+t*t*84,1.2);
+    if(age>.35)for(const dx of [-34,34])sword(cx+dx,HZ-40+e*e*48,.72);
+    if(age>.28&&age<.9){const r=(age-.28)*110;for(let i=0;i<48;i++){const a=i/48*T;px(g,cx+Math.cos(a)*r,HZ+7+Math.sin(a)*r*.18,i%2?'#ffffff':f[0],2,2)}}}
+  else if(type===12){ // frost crown
+    const u=Math.min(1,age*3);
+    [[-40,26],[-29,42],[-18,22],[18,26],[29,46],[42,30]].forEach(([dx,h],i)=>{const H=h*Math.max(0,Math.min(1,u*1.4-i*.05));
+      for(let j=0;j<H;j++){const w=Math.max(1,10*(1-j/H)),x=cx+dx+dx*j/160;px(g,x-w/2-1,HZ+7-j,INK,w+2,1);px(g,x-w/2,HZ+7-j,'#e8fbff',w/2,1);px(g,x,HZ+7-j,'#6fc4ee',w/2,1)}})}
+  else if(type===11){ // spirit orbs
+    for(let i=0;i<5;i++){const a=i*T/5+age*4;for(let k=0;k<7;k++){const b=a-k*.13,s=Math.max(1,6-k);px(g,cx+Math.cos(b)*34-s/2,y+Math.sin(b)*17-s/2,k<2?f[2]:f[0],s,s)}}}
   g.globalAlpha=1;
 }
 export function react(choice,kind='spark'){
@@ -176,7 +199,7 @@ export function start(canvas){
 export function throne(look){
   const cv=document.createElement('canvas');cv.width=120;cv.height=130;cv.className='throne';cv.setAttribute('aria-hidden','true');
   cv.dataset.look=look.join(',');
-  const c=cv.getContext('2d'),box=(x,y,w,h,col)=>{px(c,x-1,y-1,'#24162e',w+2,h+2);px(c,x,y,col,w,h)};
+  const born=performance.now(),c=cv.getContext('2d'),box=(x,y,w,h,col)=>{px(c,x-1,y-1,'#24162e',w+2,h+2);px(c,x,y,col,w,h)};
   const draw=()=>{
     const calm=still||paused||document.body.classList.contains('calm'),t=calm?600:performance.now(),s=t/1000;
     const keep=[g,hero];g=c;hero=cv.dataset.look.split(',').map(Number);
@@ -190,9 +213,10 @@ export function throne(look){
     for(const x of [29,83]){gold(x,30,8,78);for(let y=40;y<100;y+=12){px(c,x+2,y,'#a86a1e',4,2);px(c,x+2,y+2,'#ffe58a',4,1)}gold(x-1,23,10,7);gold(x+2,18,4,4)}
     for(const x of [6,108]){box(x+1,62,4,48,'#4a2e20');gold(x-1,58,8,5);const f=Math.floor(s*9+x)%3;px(c,x,50-f,'#f58a3c',6,8+f);px(c,x+1,52-f,'#ffd45c',4,6);px(c,x+2,54,'#fff7c2',2,4)} // torches
     const fire=FIRES[hero[5]|0];
-    if(fire)flame(60,0,s,[...fire]);
-    if(!calm&&s%2.2<1.4)pattern(60,s%2.2,hero[6]|0);
-    drawSlime(bx,hero,'win',s);c.drawImage(buddy,38,HZ-34-(calm?0:Math.floor(s*3)%2));
+    const age=(performance.now()-born)/1000,drop=calm?0:Math.max(0,1-age/.6),landed=!drop; // drop in, then the aura bursts
+    if(fire&&landed)flame(60,0,s,[...fire]);
+    if(!calm&&landed&&(age-.6)%2.2<1.4)pattern(60,(age-.6)%2.2,hero[6]|0);
+    drawSlime(bx,hero,'win',s);c.drawImage(buddy,38,HZ-34-(calm?0:Math.floor(s*3)%2)-Math.round(drop*drop*80));
     for(const x of [25,83]){box(x+1,92,10,18,'#7a4a28');for(let y=95;y<108;y+=4)px(c,x+2,y,'#9a6238',8,1);gold(x-1,86,14,7);px(c,x+4,88,'#e8668a',4,3);px(c,x+4,88,'#ffd0dc')}
     gold(28,109,64,8);box(14,119,92,9,'#8a5430');for(let x=18;x<104;x+=12)px(c,x,120,'#5c3a22',1,7);px(c,14,119,'#b57a48',92,1);
     px(c,50,109,'#e0a83a',20,19);px(c,52,109,'#a8323a',16,19);for(const v of [112,122])px(c,58,v,'#d4565c',4,3);
